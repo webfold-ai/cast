@@ -79,6 +79,7 @@ pub mod moments;
 pub mod ngram;
 pub mod phasefold;
 pub mod pipeline;
+pub mod plant;
 pub mod quantize;
 pub mod regime;
 pub mod seasonal;
