@@ -31,6 +31,5 @@ The one failure is `linear::tests::merge_is_exact`, which fails on `modelfold` `
 `cast::linear::tests::merge_is_exact` there) — the same test, the same failure, in its new home. The four
 ignored tests need the real published checkpoints.
 
-Dependencies are pinned git revs and must be readable by you. `modelfold` is pinned at `b1b8da95`, the
-revision the engine reads; it should be re-pinned to post-move `main` once `modelfold` has dropped its own
-copy of the engine.
+Dependencies are pinned git revs and must be readable by you. `modelfold` is pinned at `8e93576c`, the
+`main` that no longer carries its own copy of the engine.
