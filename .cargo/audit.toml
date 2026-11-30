@@ -1,0 +1,39 @@
+# cargo-audit configuration for modelfold.
+#
+# Path matters: cargo-audit reads `.cargo/audit.toml`, not a root-level
+# `audit.toml`. A file at the repo root is silently ignored.
+#
+# The `supply-chain` job in .github/workflows/supply-chain.yml is a BLOCKING
+# gate. It runs on every PR touching Rust and nightly on the schedule.
+#
+# Anything ignored here must be listed explicitly, with a reason. Hidden
+# ignore lists let CVEs sit in green CI runs (RUSTSEC-2026-0258 in h2
+# sat green until the explicit ignore policy was introduced elsewhere).
+#
+# 2026-11-22: the `database.*` and `dataflow` keys were removed. cargo-audit
+# 0.22 (the version the supply-chain job installs) rejects them with
+# "unknown field `database`" and aborts the audit, so the gate could not
+# report anything at all. The advisory database is the default one; the
+# `git-fetch-with-cli` setting in ~/.cargo/config.toml still makes cargo-audit
+# fetch it with the git CLI over HTTPS.
+
+[advisories]
+ignore = [
+    # `paste` is unmaintained — an advisory of project status, not a
+    # vulnerability; there is no patched version to move to. It is
+    # transitive and unavoidable at our layer. Re-evaluate when tokenizers
+    # moves to `pastey` (the maintained drop-in fork).
+    "RUSTSEC-2024-0436",
+    # RUSTSEC-2026-0192 (2026-06-28): `ttf-parser` is unmaintained (no
+    # patched release; it arrives through fontdue, a dev-dependency). The
+    # reason is written out in deny.toml.
+    "RUSTSEC-2026-0192",
+    # RUSTSEC-2026-0543 (2026-09-14): `chrono` is unmaintained (no patched
+    # release; transitive). The reason is written out in deny.toml.
+    "RUSTSEC-2026-0543",
+]
+
+# The `informational_warnings` setting means `cargo audit` exits 0 even if
+# unmaintained warnings are present (those are not vulnerabilities, just
+# project-state advisories). Vulnerabilities still fail the build.
+informational_warnings = ["unmaintained", "notice"]

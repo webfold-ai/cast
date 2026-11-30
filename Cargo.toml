@@ -1,0 +1,22 @@
+[package]
+name = "cast"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+license = "Apache-2.0"
+description = "castfold: the discretize-and-generate time-series forecasting engine as one fold, plus Rust ports of TimesFM-2.5, Chronos-2, Toto, Kronos and the GluonTS evaluation helpers."
+
+[workspace]
+members = ["cast-cli-macro"]
+
+[dependencies]
+cast-cli-macro = { path = "cast-cli-macro" }
+# Pinned revs, never branches.
+apeiron = { git = "https://github.com/webfold-ai/apeiron", rev = "b101b156b0924af19a8fd40dfcd5ab1ab7343ca6" }
+boost = { git = "https://github.com/webfold-ai/boost", rev = "90fcae36a0ec146234d875e07b0b16f72676ac73" }
+# The modelfold internals cast still uses: foldtrain, countlm, train::evolve, arch::token_countlm, data::safetensors.
+modelfold = { git = "https://github.com/webfold-ai/modelfold", rev = "b1b8da9537d3096b42547ddf59fe0ca9ffef48aa" }
+wirefold = { git = "https://github.com/webfold-ai/wirefold", rev = "fdbad94b2ae9fbd9a03e5ade29fbc83529f7609f", default-features = false, features = ["syntax"] }
+rayon = "1.12"
+serde_json = "1"

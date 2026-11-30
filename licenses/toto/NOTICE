@@ -1,0 +1,5 @@
+Toto. Copyright Datadog, Inc. Apache License 2.0. This product includes software developed at Datadog
+(https://www.datadoghq.com/). https://github.com/DataDog/toto
+
+src/toto.rs is an independent Rust implementation of the Toto inference code. It contains no model weights.
+Use of the weights is governed by the publisher's licence. The full licence text is in LICENSE.

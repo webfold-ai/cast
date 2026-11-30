@@ -1,0 +1,5 @@
+Chronos-2. Copyright Amazon.com, Inc. or its affiliates. Apache License 2.0.
+https://github.com/amazon-science/chronos-forecasting
+
+src/chronos2.rs is an independent Rust implementation of the Chronos-2 inference code. It contains no model
+weights. Use of the weights is governed by the publisher's licence. The full licence text is in LICENSE.

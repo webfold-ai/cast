@@ -1,0 +1,4 @@
+TimesFM-2.5. Copyright Google LLC. Apache License 2.0. https://github.com/google-research/timesfm
+
+src/timesfm.rs is an independent Rust implementation of the TimesFM-2.5 inference code. It contains no model
+weights. Use of the weights is governed by Google's licence. The full licence text is in LICENSE.

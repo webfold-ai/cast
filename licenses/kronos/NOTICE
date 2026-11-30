@@ -1,0 +1,6 @@
+Kronos. Copyright (c) 2025 ShiYu. MIT License. https://github.com/shiyu-coder/Kronos
+Model weights: NeoQuasar/Kronos-small and NeoQuasar/Kronos-Tokenizer-base (Hugging Face), MIT License.
+
+src/kronos.rs is an independent Rust implementation of the Kronos inference code. It contains no model weights.
+Please cite Shi et al., "Kronos: A Foundation Model for the Language of Financial Markets", arXiv:2508.02739
+(2025). The full licence text is in LICENSE.
