@@ -45,7 +45,7 @@ dependencies = [
  "modelfold",
  "rayon",
  "serde_json",
- "wirefold",
+ "wirefold 0.1.1",
 ]
 
 [[package]]
@@ -125,7 +125,7 @@ dependencies = [
  "serde_json",
  "tokenizer",
  "transcode",
- "wirefold",
+ "wirefold 0.1.0",
 ]
 
 [[package]]
@@ -237,7 +237,7 @@ version = "0.1.0"
 source = "git+https://github.com/webfold-ai/tokenizer?rev=e54d20eb33c23655da166ff2cc28331ed60ba43b#e54d20eb33c23655da166ff2cc28331ed60ba43b"
 dependencies = [
  "apeiron 0.1.0 (git+https://github.com/webfold-ai/apeiron?rev=e8dab3e1db6aa171c1981f75c59e46cfbc0e513a)",
- "wirefold",
+ "wirefold 0.1.0",
 ]
 
 [[package]]
@@ -258,6 +258,14 @@ source = "git+https://github.com/webfold-ai/wirefold?rev=fdbad94b2ae9fbd9a03e5ad
 dependencies = [
  "apeiron 0.1.0 (git+https://github.com/webfold-ai/apeiron?rev=e8dab3e1db6aa171c1981f75c59e46cfbc0e513a)",
  "wirefold_derive",
+]
+
+[[package]]
+name = "wirefold"
+version = "0.1.1"
+source = "git+https://github.com/webfold-ai/wirefold?tag=v0.1.1#a54e4a7d91e573859e712ac2f14752a369dfb6bd"
+dependencies = [
+ "apeiron 0.1.0 (git+https://github.com/webfold-ai/apeiron?tag=v0.1.0)",
 ]
 
 [[package]]
