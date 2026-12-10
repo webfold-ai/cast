@@ -120,6 +120,13 @@ pub fn split_indices(n: usize, train_pct: usize) -> (usize, usize) {
 mod tests {
     use super::*;
 
+    /// A unique CSV path in the system temp directory. These tests used to write under
+    /// `$CARGO_MANIFEST_DIR/target`, which a build with a redirected `CARGO_TARGET_DIR` does
+    /// not create, so their outcome depended on test order rather than on the code under test.
+    fn temp_path(name: &str) -> std::path::PathBuf {
+        std::env::temp_dir().join(format!("cast_{name}_{}.csv", std::process::id()))
+    }
+
     #[test]
     fn split_indices_splits() {
         assert_eq!(split_indices(100, 80), (80, 100));
@@ -143,9 +150,7 @@ mod tests {
 
     #[test]
     fn load_csv_v2_temp_csv() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join("modelfold_data_load_csv_v2_test.csv");
+        let path = temp_path("modelfold_data_load_csv_v2_test");
         std::fs::write(
             &path,
             "date,val\n2023-01-02 03:04:05,1.0\n2023-01-02 04:04:05,2.0\n2023-01-02 05:04:05,3.0\n",
@@ -174,9 +179,7 @@ mod tests {
     /// (not an error) — documented on `load_csv_with_ontology`.
     #[test]
     fn load_csv_with_ontology_missing_degrades() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("target")
-            .join("modelfold_data_with_ontology_test.csv");
+        let path = temp_path("modelfold_data_with_ontology_test");
         std::fs::write(
             &path,
             "date,val\n2023-01-02 03:04:05,1.0\n2023-01-02 04:04:05,2.0\n",
