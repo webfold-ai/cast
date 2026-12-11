@@ -77,6 +77,7 @@ pub mod metrics;
 pub mod model;
 pub mod moments;
 pub mod ngram;
+pub mod operators;
 pub mod phasefold;
 pub mod pipeline;
 pub mod plant;
