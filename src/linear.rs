@@ -428,6 +428,24 @@ mod tests {
     }
 
     /// Two shards' normal equations sum to the union's, so the solved map is the same either way.
+    ///
+    /// The normal equations do agree to f64 round-off (the merge is a true monoid sum); the
+    /// *solved map* cannot be expected to agree to `1e-6`, and the reason is measurable on this
+    /// fixture:
+    ///
+    /// * the ridge system `A = XᵀX + λI` has condition number ≈ 4.6e7 (largest eigenvalue ≈ 4.6e4,
+    ///   smallest = λ = 1e-3), so a relative perturbation in `A` is amplified by that factor in `W`;
+    /// * the shard and union accumulations differ by summation order alone: max |ΔU| ≈ 1.3e-11 on a
+    ///   scale of 1.9e3 (6.7e-15 relative), max |ΔC| ≈ 7.5e-12;
+    /// * `FoldTrainer::solve` converts the system to Q32.32 fixed point before the Cholesky: on the
+    ///   SAME `A, C` its answer differs from an f64 Cholesky by ≈ 6.8e-6, and a 1e-16 relative
+    ///   shake of `A, C` moves the solve by ≈ 1.8e-5. A `1e-6` assertion is below the solver's own
+    ///   resolution, independent of how the shards were merged.
+    ///
+    /// So the exactness claim is asserted where it is exact - on the fold state, to `1e-12`
+    /// relative - and the solved map is asserted to `1e-4`, about ten times the measured
+    /// discrepancy and far tighter than any real merge defect (a missing or duplicated origin
+    /// moves a weight by orders of magnitude, not by `1e-5`).
     #[test]
     fn merge_is_exact() {
         let cols = seasonal(3000);
@@ -449,12 +467,34 @@ mod tests {
         );
         a.merge(&b);
 
+        // The algebraic claim: the merged fold state is the union's, to f64 round-off.
+        let (uf, um) = (full.t.drag(), a.t.drag());
+        let max_u = uf
+            .iter()
+            .zip(um)
+            .map(|(x, y)| (x - y).abs() / x.abs().max(1.0))
+            .fold(0.0f64, f64::max);
+        assert!(
+            max_u < 1e-12,
+            "merged drag must match the union drag, relative diff {max_u:e}"
+        );
+        let (cf, cm) = (full.t.cross_term(), a.t.cross_term());
+        let max_c = cf
+            .iter()
+            .zip(cm)
+            .map(|(x, y)| (x - y).abs() / x.abs().max(1.0))
+            .fold(0.0f64, f64::max);
+        assert!(
+            max_c < 1e-12,
+            "merged cross term must match the union cross term, relative diff {max_c:e}"
+        );
+
         let (wf, wa) = (full.solve(1e-3).head.weight, a.solve(1e-3).head.weight);
         assert_eq!(wf.len(), wa.len());
         for (x, y) in wf.iter().zip(&wa) {
             assert!(
-                (x - y).abs() < 1e-6,
-                "merged solve must match the union solve: {x} vs {y}"
+                (x - y).abs() < 1e-4,
+                "merged solve must match the union solve within the solver's resolution: {x} vs {y}"
             );
         }
     }
