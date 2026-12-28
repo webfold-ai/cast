@@ -12,13 +12,18 @@
 //! 2026-08-05): a many-knob head can win a small validation sample by memorizing it; charging
 //! `bits(M)` at `modelfold::train::evolve::ModelCost::PerEntry` pricing is the fold's own Occam gate against that.
 //! Anomaly detection is residual-based via [`RegimeGate`] (median/MAD, per-run calibrated), so it
-//! works identically under every champion. Backtest is strided walk-forward with the naive
-//! baseline beside every number — the standing rule ("no number leaves without a naive baseline").
+//! works identically under every champion. For independently held-out, strided rolling-origin
+//! evaluation, use [`Foundation::held_out_backtest`]. The older fitted-history read is an
+//! explicitly retrospective diagnostic, not independent evaluation.
 
 // Documentation backlog: this module predates the crate-wide `missing_docs` lint (Cargo.toml
 // [lints.rust]). Scoped to the module rather than silenced crate-wide; document new public items.
 #![allow(missing_docs)]
 
+pub use crate::caller::{
+    CheckedForecast, ForecastError, HeldOutBacktest, HeldOutWindow, MAX_HISTORY, MAX_HORIZON,
+    MAX_SEASON, MAX_WINDOWS,
+};
 use crate::direct::Anchor;
 use crate::linear::{LinearFold, LinearRead};
 use crate::model::{CastFold, Sampling};
@@ -59,7 +64,8 @@ impl std::fmt::Display for Head {
 #[derive(Clone, Copy, Debug)]
 pub struct HeadEvidence {
     pub head: Head,
-    /// Validation MAE on the held-out tail (informational; selection is by `bits`).
+    /// Routing-screen tail MAE in standardized z units (informational; selection is by `bits`).
+    /// This is not caller-unit MAE or independently held-out evaluation evidence.
     pub mae: f64,
     /// `bits(M) + bits(D|M)` — the selection criterion.
     pub bits: f64,
@@ -114,8 +120,9 @@ impl Foundation {
     /// cycle in samples (`gluonts::season_for_freq` of the series' frequency); `horizon` the
     /// longest forecast this handle must serve.
     ///
-    /// The screen: the last `horizon` points are held out as validation; every candidate fits on
-    /// the prefix, forecasts the tail, and is charged `bits(M) + bits(D|M)`. The champion refits
+    /// The routing screen: every candidate fits the standardized prefix and forecasts the last
+    /// `horizon` points, with `bits(M) + bits(D|M)`. The normalization uses the whole observed
+    /// history, so this is a model-selection screen, not independent evaluation. The champion refits
     /// on the FULL history. Series shorter than `2·horizon + season` skip the screen and take
     /// [`Head::Direct`] at default — the fail-safe head (its empty-ladder emission is the anchor).
     #[must_use]
@@ -279,6 +286,47 @@ impl Foundation {
         &self.evidence
     }
 
+    /// Bounded point forecast from explicitly ordered, finite observations, with a
+    /// seasonal-naive baseline in caller units. This is a native sandbox profile,
+    /// not a measured production throughput guarantee. No imputation or IO.
+    pub fn forecast_checked(
+        history: &[f64],
+        season: usize,
+        horizon: usize,
+    ) -> Result<CheckedForecast<Head>, ForecastError> {
+        crate::caller::forecast_with(history, season, horizon, |prefix, season, horizon| {
+            let engine = Self::fit(prefix, season, horizon);
+            (engine.head(), engine.forecast(horizon))
+        })
+    }
+
+    /// Bounded rolling-origin evaluation. Each window refits the actual engine,
+    /// including normalization and routing, using only observations before its
+    /// origin. Targets do not overlap and are only read after forecasting.
+    /// A previous target may subsequently enter the observed training prefix,
+    /// as in normal walk-forward evaluation; this is not an IID test.
+    pub fn held_out_backtest(
+        history: &[f64],
+        season: usize,
+        horizon: usize,
+        first_origin: usize,
+        stride: usize,
+        windows: usize,
+    ) -> Result<HeldOutBacktest<Head>, ForecastError> {
+        crate::caller::walk_forward_with(
+            history,
+            season,
+            horizon,
+            first_origin,
+            stride,
+            windows,
+            |prefix, season, horizon| {
+                let engine = Self::fit(prefix, season, horizon);
+                (engine.head(), engine.forecast(horizon))
+            },
+        )
+    }
+
     /// Point forecast, `horizon` steps from the end of the fitted history, in the caller's units.
     ///
     /// # Panics
@@ -343,11 +391,13 @@ impl Foundation {
         }
         // Point heads: Gaussian band around the point forecast at the screen's residual scale.
         let point = self.forecast(horizon);
-        let sigma = self
-            .evidence
-            .iter()
-            .find(|e| e.head == self.head)
-            .map_or(self.sd * 0.5, |e| e.mae * 1.2533); // σ ≈ MAE·√(π/2) under Gaussian residuals
+        let sigma = crate::caller::caller_interval_sigma(
+            self.evidence
+                .iter()
+                .find(|e| e.head == self.head)
+                .map(|e| e.mae),
+            self.sd,
+        ); // σ ≈ MAE·√(π/2), converted from normalized residuals to caller units
         point
             .iter()
             .map(|&p| qs.iter().map(|&q| p + sigma * probit(q)).collect())
@@ -390,8 +440,10 @@ impl Foundation {
         (breaks.into_iter().map(|b| b + start).collect(), gate)
     }
 
-    /// Strided walk-forward backtest over the fitted history: MAE of the champion vs the
-    /// seasonal-naive baseline on the same origins — no number without its naive control.
+    /// Retrospective read over the already-fitted history: the selected head and its
+    /// parameters were fit using the full history, including later evaluation targets.
+    /// Not an independently held-out backtest. For new caller-facing evaluation use
+    /// [`Self::held_out_backtest`], which fits each prefix separately.
     #[must_use]
     pub fn backtest(&self, stride: usize) -> Backtest {
         let n = self.z.len();
@@ -606,6 +658,64 @@ mod tests {
         let bt = f.backtest(24);
         assert!(bt.windows > 5);
         assert!(bt.mae.is_finite() && bt.naive_mae.is_finite());
+    }
+
+    #[test]
+    fn point_head_quantile_width_scales_with_caller_units() {
+        fn ridge(sd: f64) -> Foundation {
+            // Keep the actual fitted ridge read and normalized feature history
+            // identical; vary only the caller's affine scale.
+            let mut f = Foundation {
+                head: Head::Ridge,
+                evidence: vec![HeadEvidence {
+                    head: Head::Ridge,
+                    mae: 0.4,
+                    bits: 0.0,
+                }],
+                horizon: 2,
+                season: 4,
+                mu: 10.0,
+                sd,
+                z: (0..32).map(|i| f64::from(i % 4) - 1.5).collect(),
+                direct: None,
+                ridge: None,
+                cast: None,
+            };
+            f.refit(1.0, 8);
+            f
+        }
+        let unit = ridge(1.0).forecast_quantiles(2, &[0.1, 0.5, 0.9]);
+        let scaled = ridge(100.0).forecast_quantiles(2, &[0.1, 0.5, 0.9]);
+        for (a, b) in unit.iter().zip(&scaled) {
+            let small = a[2] - a[0];
+            let large = b[2] - b[0];
+            assert!(small > 0.0 && large.is_finite());
+            assert!(
+                (large / small - 100.0).abs() < 1e-9,
+                "band-width ratio {}",
+                large / small
+            );
+        }
+    }
+
+    #[test]
+    fn checked_forecast_matches_actual_observed_prefix_engine() {
+        let xs = seasonal_series(40, 4);
+        let checked = Foundation::forecast_checked(&xs[..24], 4, 2).unwrap();
+        let independent = Foundation::fit(&xs[..24], 4, 2);
+        assert_eq!(checked.prediction, independent.forecast(2));
+        assert_eq!(checked.head, independent.head());
+        let held = Foundation::held_out_backtest(&xs, 4, 2, 24, 4, 2).unwrap();
+        assert_eq!(held.windows[0].forecast.prediction, checked.prediction);
+        assert_eq!(held.windows[0].origin, 24);
+        let mut changed = xs.clone();
+        changed[24] += 1_000.0;
+        let changed = Foundation::held_out_backtest(&changed, 4, 2, 24, 4, 2).unwrap();
+        assert_eq!(
+            held.windows[0].forecast.prediction,
+            changed.windows[0].forecast.prediction
+        );
+        assert_ne!(held.windows[0].mae, changed.windows[0].mae);
     }
 
     #[test]

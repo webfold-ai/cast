@@ -33,3 +33,25 @@ ignored tests need the real published checkpoints.
 
 Dependencies are pinned git revs and must be readable by you. `modelfold` is pinned at `8e93576c`, the
 `main` that no longer carries its own copy of the engine.
+
+## Bounded native caller profile
+
+`Foundation::forecast_checked(history, season, horizon)` uses the existing
+engine on explicitly ordered finite observations, returning point forecasts and a
+same-prefix seasonal-naive comparator in caller units. An initial checked profile
+bounds history to 2,048 points, horizon to 32 steps and seasonal period to 128
+samples, minimum prefix max(8, season + 2 × horizon), and absolute observation
+magnitude ≤ 1e50 (raw power-sum headroom). It does not silently impute missing values.
+
+`Foundation::held_out_backtest(history, season, horizon, first_origin, stride, windows)`
+refits the engine at each requested origin using only the preceding observations,
+then evaluates the same unseen target window against both the selected head and
+seasonal-naive comparator. The bounded profile admits at most four non-overlapping
+target windows. Earlier observations may move into later training prefixes.
+The older `Foundation::backtest` reads the already-fitted history and is a
+retrospective diagnostic, **not independently held-out evaluation**.
+
+Approximate point-head uncertainty must convert the routing screen's standardized
+residual MAE into caller units with the forecast normalization scale. Direct
+head native quantiles retain their existing behavior. These are source-native
+tools, not a hosted API, authorization, billing or production performance claim.

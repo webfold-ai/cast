@@ -55,6 +55,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bench;
+mod caller;
 pub mod chronos2;
 pub mod cli;
 pub mod cmap;
