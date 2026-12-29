@@ -100,3 +100,12 @@ Executed review qualification (Rust 1.97.0, Linux x86-64; debug/unoptimized):
   `1d212a65b8e5242fe1f2231e1101fe4e6e2e330cd94c4b0d3a32914926a872a5`.
 - Kubernetes examples parsed as three YAML documents. Release binary,
   Docker image, cluster and public/hosted routing were not exercised.
+
+Shared admission follow-up: exact Servelet operator token pin
+`319e58066fa8205ced4f3d61f361b91c8a6e7ec9`.
+The operator bearer interface and response codes are unchanged. The locked
+native adapter still passes 3/3 tests, and the actual local HTTP entrypoint
+passes 23/23. New debug binary SHA-256
+`3142b6fa470d90324c2c1aab45c08b023a0ccae87dc161defa12289c17f5b023`.
+Single 2,048-point forecast HTTP elapsed 217.56 ms (debug; different run,
+not a comparative performance measurement).
