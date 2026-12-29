@@ -1,0 +1,87 @@
+# Example only: build/push your own image and create the token Secret first.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cast-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cast-api
+  template:
+    metadata:
+      labels:
+        app: cast-api
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: api
+        image: cast-api:local
+        ports:
+        - containerPort: 8787
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8787
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: token
+          mountPath: /run/secrets
+          readOnly: true
+      volumes:
+      - name: token
+        secret:
+          secretName: cast-api-token
+          defaultMode: 0440
+          items:
+          - key: token
+            path: cast-token
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cast-api
+spec:
+  selector:
+    app: cast-api
+  ports:
+  - port: 8787
+    targetPort: 8787
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cast-api
+spec:
+  podSelector:
+    matchLabels:
+      app: cast-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          cast-client: "true"
+    ports:
+    - protocol: TCP
+      port: 8787
+  egress: []

@@ -55,3 +55,7 @@ Approximate point-head uncertainty must convert the routing screen's standardize
 residual MAE into caller units with the forecast normalization scale. Direct
 head native quantiles retain their existing behavior. These are source-native
 tools, not a hosted API, authorization, billing or production performance claim.
+
+## Serve your own observations
+
+The [native authenticated forecast API](service/README.md) supports caller-supplied point forecasts and retrospective rolling-origin evaluation against a seasonal-naive baseline. Independent operator credentials, no hosted-account or model-checkpoint claim.
